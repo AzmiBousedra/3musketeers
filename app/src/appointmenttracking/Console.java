@@ -28,11 +28,7 @@ public class Console {
 	private AppointmentList appointmentList = new AppointmentList();
 	private SpecialtyList specialtyList = new SpecialtyList();
 	private ServiceList serviceList = new ServiceList();
-	private MedicationList medicationList = new MedicationList();
 	private Patient selectedPatient;
-	private Invoice selectedInvoice;
-	private Consultation selectedConsultation;
-	private Prescription draftPrescription;
 
 	// CSV details HealthcareProfessional doesn't hold (title, specialty, separate
 	// first/last name)
@@ -42,7 +38,8 @@ public class Console {
 	}
 
 	public Console() {
-		// shortcut: fixed service catalogue, nothing loads services yet; import them once persistence lands (iteration III)
+		// shortcut: fixed service catalogue, nothing loads services yet; import them
+		// once persistence lands (iteration III)
 		serviceList.addService(new MedicalService(1, "General consultation", 30, false));
 		serviceList.addService(new MedicalService(2, "Follow-up visit", 15, false));
 		serviceList.addService(new MedicalService(3, "Specialist consultation", 60, true));
@@ -86,9 +83,6 @@ public class Console {
 
 	private void clearSelection() {
 		selectedPatient = null;
-		selectedInvoice = null;
-		selectedConsultation = null;
-		draftPrescription = null;
 	}
 
 	// UC-22 Import Data from CSV
