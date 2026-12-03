@@ -45,5 +45,11 @@ SOEN 342 Project
 | UC-30 | Close Appointment |
 
 ## How to run 
-simply run Main.Java
-./3musketeers/app/src/appointmenttracking/Main.java
+Needs JDK 25. The libraries (iCal4j, SQLite JDBC) come from `app/build.gradle`.
+
+- VS Code (Extension Pack for Java): open the repo, let it import the Gradle project, then run
+  ./3musketeers/app/src/appointmenttracking/Main.java
+- Or from the `app` folder with Gradle installed: `gradle run`
+
+The database (`app/data/clinic.db`) is created on the first run. Start with option 4 to import
+`availabilities.csv`, otherwise there are no professionals to book with.
