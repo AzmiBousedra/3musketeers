@@ -97,7 +97,7 @@ public class AppointmentList {
 
             Referral referral = referralList.findReferral(appt.getPatient(), appt.getHcp(), appt.getService());
 
-            if (referral != null && referral.getReferralType() == type) {
+            if (referral != null && referral.getType() == type) {
                 result.add(appt);
             } else if (referral == null && type == ReferralType.None) {
                 result.add(appt);
