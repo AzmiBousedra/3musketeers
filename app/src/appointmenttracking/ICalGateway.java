@@ -38,7 +38,7 @@ public class ICalGateway {
 		calendar.add(ImmutableCalScale.GREGORIAN);
 		
 		for (Appointment appointment: appointments) {
-			if (appointment.getStatus() == AppointmentStatus.Cancelled) {
+			if (appointment.getStatus() == AppointmentStatus.Canceled) {
 				continue;
 			}
 			TimeSlot slot = appointment.getSlot();

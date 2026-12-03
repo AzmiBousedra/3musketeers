@@ -55,7 +55,7 @@ public class AppointmentList {
         }
 
         for (Appointment appt : appointments) {
-            if (appt.getHcp() == hcp && appt.getStatus() != AppointmentStatus.Cancelled
+            if (appt.getHcp() == hcp && appt.getStatus() != AppointmentStatus.Canceled
                     && !appt.getSlot().getDate().isBefore(startDate)) {
             	result.add(appt);
             }
@@ -72,7 +72,7 @@ public class AppointmentList {
         }
 
         for (Appointment appt : appointments) {
-            if (appt.getPatient() == patient && appt.getStatus() != AppointmentStatus.Cancelled
+            if (appt.getPatient() == patient && appt.getStatus() != AppointmentStatus.Canceled
                     && !appt.getSlot().getDate().isBefore(startDate)) {
 
                 result.add(appt);
@@ -91,7 +91,7 @@ public class AppointmentList {
 
         for (Appointment appt : appointments) {
 
-            if (appt.getStatus() == AppointmentStatus.Cancelled || appt.getSlot().getDate().isBefore(startDate)) {
+            if (appt.getStatus() == AppointmentStatus.Canceled || appt.getSlot().getDate().isBefore(startDate)) {
                 continue;
             }
 
