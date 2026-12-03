@@ -13,6 +13,7 @@ import java.util.List;
 
 import appointmenttracking.lists.*;
 import appointmenttracking.persistence.*;
+import appointmenttracking.types.ReferralType;
 
 // Controller Console in the class diagram
 public class Console {
@@ -230,4 +231,36 @@ public class Console {
 		}
 		return appointmentList.createAppointment(patient, hcp, medicalService, timeSlot);
 	}
+	
+	// Export Appointments to iCalendar
+	public int exportAppointments(HealthcareProfessional hcp,
+            LocalDate startDate, String fileName) throws IOException {
+
+        List<Appointment> appointments = appointmentList.findByProfessional(hcp, startDate);
+
+        ICalGateway gateway = new ICalGateway();
+        gateway.exportProfessionalCalendar(appointments, fileName);
+
+        return appointments.size();
+    }
+
+    public int exportAppointments(Patient patient, LocalDate startDate, String fileName) throws IOException {
+
+        List<Appointment> appointments = appointmentList.findByPatient(patient, startDate);
+
+        ICalGateway gateway = new ICalGateway();
+        gateway.exportPatientCalendar(appointments, fileName);
+
+        return appointments.size();
+    }
+
+    public int exportAppointments(ReferralType type, LocalDate startDate, String fileName) throws IOException {
+
+        List<Appointment> appointments = appointmentList.findByReferralType(type, startDate, referralList);
+
+        ICalGateway gateway = new ICalGateway();
+        gateway.exportReferralCalendar(appointments, fileName);
+
+        return appointments.size();
+    }
 }
