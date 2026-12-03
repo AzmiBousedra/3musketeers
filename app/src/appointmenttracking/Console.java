@@ -30,9 +30,8 @@ public class Console {
 	private DatabaseConnection db;
 	private Patient selectedPatient;
 
-	// not persisted yet (resource and waitlist mappers are not written)
 	private Waitlist waitList = new Waitlist();
-	private ResourceList resourceList = new ResourceList();
+	private ResourceList resourceList;
 
 	public Console(String databaseFile) {
 		db = new DatabaseConnection("jdbc:sqlite:" + databaseFile);
@@ -40,7 +39,8 @@ public class Console {
 
 		// one mapper per class, shared so every list sees the same identity map
 		SpecialtyMapper specialtyMapper = new SpecialtyMapper(db);
-		ServiceMapper serviceMapper = new ServiceMapper(db);
+		ResourceMapper resourceMapper = new ResourceMapper(db);
+		ServiceMapper serviceMapper = new ServiceMapper(db, resourceMapper);
 		TimeSlotMapper timeSlotMapper = new TimeSlotMapper(db);
 		HealthcareProfessionalMapper hcpMapper = new HealthcareProfessionalMapper(db, specialtyMapper, timeSlotMapper);
 		PatientMapper patientMapper = new PatientMapper(db);
@@ -53,13 +53,21 @@ public class Console {
 		patientList = new PatientList(patientMapper);
 		referralList = new ReferralList(referralMapper);
 		appointmentList = new AppointmentList(new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper,
-				timeSlotMapper, referralMapper, staffMapper), timeSlotMapper);
+				timeSlotMapper, referralMapper, staffMapper, resourceMapper), timeSlotMapper);
+		resourceList = new ResourceList(resourceMapper);
 
 		seedService(1, "General consultation", 30, false);
 		seedService(2, "Follow-up visit", 15, false);
 		seedService(3, "Specialist consultation", 60, true);
 		seedService(4, "Extended consultation", 45, false);
 
+		// default resources, only when the database has none yet
+		if (resourceList.getResources().isEmpty()) {
+			seedResources();
+		}
+	}
+
+	private void seedResources() {
 		Room room101 = new Room("Room 101", "101");
 		Room room102 = new Room("Room 102", "102");
 		Equipment ecg = new Equipment("ECG machine", EquipmentType.Diagnostic);
@@ -73,6 +81,9 @@ public class Console {
 		serviceList.findService(4).addRequiredResource(ecg);
 		serviceList.findService(3).addRequiredResource(room102);
 		serviceList.findService(3).addRequiredResource(nurse);
+		for (MedicalService service : serviceList.getServices()) {
+			serviceList.updateService(service);
+		}
 	}
 
 	private void seedService(int id, String name, int duration, boolean referral) {
@@ -399,6 +410,7 @@ public class Console {
 			throw new IllegalArgumentException("resource not found");
 		}
 		appointment.allocateResource(resource);
+		appointmentList.updateAppointment(appointment);
 	}
 
 	// Export Appointments to iCalendar (ICalGateway wraps iCal4j)

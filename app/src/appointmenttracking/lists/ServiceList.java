@@ -19,6 +19,10 @@ public class ServiceList {
         services.add(service);
     }
 
+    public void updateService(MedicalService service) {
+        serviceMapper.update(service);
+    }
+
     public List<MedicalService> getServices() {
         return services;
     }
