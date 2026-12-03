@@ -14,7 +14,6 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import appointmenttracking.types.OfferStatus;
-import appointmenttracking.types.Priority;
 import appointmenttracking.types.ReferralType;
 
 public class Main {
@@ -37,10 +36,9 @@ public class Main {
 			System.out.println("7. Close an appointment");
 			System.out.println("8. Add a patient to the waiting list");
 			System.out.println("9. Record an offer response");
-			System.out.println("10. Change waiting list priority");
-			System.out.println("11. Remove a patient from the waiting list");
-			System.out.println("12. Allocate resources to an appointment");
-			System.out.println("13. Export appointments to iCalendar");
+			System.out.println("10. Remove a patient from the waiting list");
+			System.out.println("11. Allocate resources to an appointment");
+			System.out.println("12. Export appointments to iCalendar");
 			System.out.println("0. Exit");
 			System.out.print("Choice: ");
 			if (!in.hasNextLine()) {
@@ -353,20 +351,11 @@ public class Main {
 					}
 					case "10": {
 						System.out.print("Entry ID: ");
-						int entryId = Integer.parseInt(in.nextLine().trim());
-						System.out.print("Urgent? (y/n): ");
-						Priority priority = in.nextLine().trim().equalsIgnoreCase("y") ? Priority.Urgent : Priority.Normal;
-						console.changeWaitlistPriority(entryId, priority);
-						System.out.println("Priority set to " + priority + ".");
-						break;
-					}
-					case "11": {
-						System.out.print("Entry ID: ");
 						console.removeFromWaitlist(Integer.parseInt(in.nextLine().trim()));
 						System.out.println("Removed from the waiting list.");
 						break;
 					}
-					case "12": { // UC-29 Allocate Resources, one required resource at a time
+					case "11": { // UC-29 Allocate Resources, one required resource at a time
 						System.out.print("Appointment ID: ");
 						int appointmentId = Integer.parseInt(in.nextLine().trim());
 						while (true) {
@@ -388,7 +377,7 @@ public class Main {
 						}
 						break;
 					}
-					case "13": { // Export Appointments to iCalendar
+					case "12": { // Export Appointments to iCalendar
 						System.out.print("Export for 1. a professional, 2. a patient, 3. a referral type: ");
 						String kind = in.nextLine().trim();
 						System.out.print("From date YYYY-MM-DD (blank for today): ");
