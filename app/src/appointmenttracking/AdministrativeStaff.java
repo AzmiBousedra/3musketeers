@@ -8,4 +8,8 @@ public class AdministrativeStaff extends User {
         this.role = role;
     }
 
+    public String getRole() {
+        return role;
+    }
+
 }

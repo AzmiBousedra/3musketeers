@@ -21,15 +21,6 @@ public class StaffList {
 		professionals.add(professional);
 	}
 
-	public HealthcareProfessional findProfessionalByLicense(int licenseNumber) {
-		for (HealthcareProfessional professional : professionals) {
-			if (professional.getLicenseNumber() == licenseNumber) {
-				return professional;
-			}
-		}
-		return null;
-	}
-
 	public List<HealthcareProfessional> findProfessionals(Specialty specialty) {
 		List<HealthcareProfessional> matchingProfessionals = new ArrayList<>();
 

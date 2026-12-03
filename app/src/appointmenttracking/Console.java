@@ -9,9 +9,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
 
 import appointmenttracking.lists.*;
@@ -29,13 +26,6 @@ public class Console {
 	private SpecialtyList specialtyList = new SpecialtyList();
 	private ServiceList serviceList = new ServiceList();
 	private Patient selectedPatient;
-
-	// CSV details HealthcareProfessional doesn't hold (title, specialty, separate
-	// first/last name)
-	private Map<HealthcareProfessional, CsvDetails> csvDetails = new HashMap<>();
-
-	private record CsvDetails(String firstName, String lastName, String title, Specialty specialty) {
-	}
 
 	public Console() {
 		// shortcut: fixed service catalogue, nothing loads services yet; import them
@@ -123,12 +113,9 @@ public class Console {
 
 					HealthcareProfessional professional = findProfessional(firstName, lastName);
 					if (professional == null) {
-
-						int licenseNumber = staffList.getProfessionals().size() + 1;
-						professional = new HealthcareProfessional(password, firstName, lastName, licenseNumber, false,
+						professional = new HealthcareProfessional(password, firstName, lastName, title, false,
 								specialty);
 						staffList.addProfessional(professional);
-						csvDetails.put(professional, new CsvDetails(firstName, lastName, title, specialty));
 					}
 
 					professional.getAvailability().addTimeSlot(new TimeSlot(date, start, end));
@@ -148,13 +135,9 @@ public class Console {
 			writer.println(CSV_HEADER);
 			AvailabilityRange allDates = new AvailabilityRange(LocalDate.MIN, LocalDate.MAX);
 			for (HealthcareProfessional professional : staffList.getProfessionals()) {
-				CsvDetails details = csvDetails.get(professional);
-				String firstName = details == null ? professional.getFullName() : details.firstName();
-				String lastName = details == null ? "" : details.lastName();
-				String title = details == null ? "" : details.title();
-				String specialty = details == null ? "" : details.specialty().getName();
 				for (TimeSlot slot : professional.getAvailability().findAvailableSlots(allDates)) {
-					writer.println(String.join(",", firstName, lastName, title, specialty,
+					writer.println(String.join(",", professional.getFirstName(), professional.getLastName(),
+							professional.getTitle(), professional.getSpecialty().getName(),
 							slot.getDate().toString(), slot.getStartTime().toString(), slot.getEndTime().toString()));
 					exported++;
 				}

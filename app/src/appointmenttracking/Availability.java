@@ -22,6 +22,10 @@ public class Availability {
 
 	}
 
+	public List<TimeSlot> getTimeSlots() {
+		return timeSlots;
+	}
+
 	public List<TimeSlot> findAvailableSlots(AvailabilityRange range) {
 		List<TimeSlot> availableSlots = new ArrayList<>();
 

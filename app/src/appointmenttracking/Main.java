@@ -90,7 +90,7 @@ public class Main {
 						for (int i = 0; i < professionals.size(); i++) {
 							HealthcareProfessional p = professionals.get(i);
 							System.out.println(
-									"[" + i + "] " + p.getFullName() + " (License: " + p.getLicenseNumber() + ")");
+									"[" + i + "] " + p.getFullName() + " (ID: " + p.getId() + ")");
 						}
 						System.out.print("Select professional index: ");
 						HealthcareProfessional hcp = professionals.get(Integer.parseInt(in.nextLine().trim()));
@@ -152,7 +152,7 @@ public class Main {
 
 						for (HealthcareProfessional professional : professionals) {
 							System.out.println(
-									professional.getFullName() + " (License: " + professional.getLicenseNumber() + ")");
+									professional.getFullName() + " (ID: " + professional.getId() + ")");
 
 							for (TimeSlot slot : console.getAvailableSlots(professional, range)) {
 								System.out.println(
@@ -171,14 +171,14 @@ public class Main {
 						System.out.println("Healthcare Professionals:");
 
 						for (HealthcareProfessional p : console.getStaffList().getProfessionals()) {
-							System.out.println(p.getLicenseNumber() + ". " + p.getFullName() + " ("
+							System.out.println(p.getId() + ". " + p.getFullName() + " ("
 									+ p.getSpecialty().getName() + ")");
 						}
-						System.out.print("Enter professional license number: ");
-						int licenseNumber = Integer.parseInt(in.nextLine().trim());
+						System.out.print("Enter professional ID: ");
+						int professionalId = Integer.parseInt(in.nextLine().trim());
 
 						HealthcareProfessional professional = console.getStaffList()
-								.findProfessionalByLicense(licenseNumber);
+								.findProfessionalById(professionalId);
 
 						if (professional == null) {
 							System.out.println("Professional not found.");

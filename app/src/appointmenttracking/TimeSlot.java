@@ -7,6 +7,9 @@ import appointmenttracking.types.TimeslotStatus;
 
 public class TimeSlot {
 
+	private static int nextId = 1;
+
+	private int slotId;
 	private LocalDate date;
 	private LocalTime startTime;
 	private LocalTime endTime;
@@ -14,6 +17,7 @@ public class TimeSlot {
 	private boolean available;
 
 	public TimeSlot(LocalDate date, LocalTime startTime, LocalTime endTime) {
+		this.slotId = nextId++;
 		this.date = date;
 		this.startTime = startTime;
 		this.endTime = endTime;
@@ -21,9 +25,22 @@ public class TimeSlot {
 		this.available = true;
 	}
 
+	public int getSlotId() {
+		return slotId;
+	}
+
+	public void setSlotId(int slotId) {
+		this.slotId = slotId;
+		nextId = Math.max(nextId, slotId + 1);
+	}
+
 	public void setStatus(TimeslotStatus status) {
 		this.status = status;
 		this.available = (status == TimeslotStatus.Available);
+	}
+
+	public TimeslotStatus getStatus() {
+		return status;
 	}
 
 	public boolean isAvailable() {

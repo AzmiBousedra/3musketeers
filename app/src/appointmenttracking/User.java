@@ -2,7 +2,7 @@ package appointmenttracking;
 
 public class User {
     private static int next_id = 1; // Could be implemented better
-    private final int id;
+    private int id;
     private String password;
     private String firstName;
     private String lastName;
@@ -16,6 +16,12 @@ public class User {
 
     public int getId() {
         return id;
+    }
+
+    // used by mappers when loading a row; keeps new ids above the persisted ones
+    public void setId(int id) {
+        this.id = id;
+        next_id = Math.max(next_id, id + 1);
     }
 
     public String getPassword() {
