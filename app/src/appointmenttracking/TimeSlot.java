@@ -21,6 +21,7 @@ public class TimeSlot {
 		if (date == null || startTime == null || endTime == null) {
 			throw new IllegalArgumentException("date, start time and end time are required");
 		}
+		// OCL StartBeforeEnd
 		if (!startTime.isBefore(endTime)) {
 			throw new IllegalArgumentException("start time must be before end time");
 		}
@@ -33,6 +34,12 @@ public class TimeSlot {
 
 	public int getSlotId() {
 		return slotId;
+	}
+
+	// used by TimeSlotMapper when loading a stored slot
+	public void setSlotId(int slotId) {
+		this.slotId = slotId;
+		nextId = Math.max(nextId, slotId + 1);
 	}
 
 	public void setStatus(TimeSlotStatus status) {

@@ -39,7 +39,7 @@ public class Appointment {
         if (status != AppointmentStatus.Booked) {
             throw new IllegalStateException("only a booked appointment can be canceled");
         }
-        status = AppointmentStatus.Cancelled;
+        status = AppointmentStatus.Canceled;
         slot.setStatus(TimeSlotStatus.Available);
     }
 
@@ -58,6 +58,12 @@ public class Appointment {
         }
         resources.add(resource);
         resource.addAppointment(this);
+    }
+
+    // used by AppointmentMapper when loading a stored appointment
+    public void setAppointmentId(int appointmentId) {
+        this.appointmentId = appointmentId;
+        nextId = Math.max(nextId, appointmentId + 1);
     }
 
     public void setStatus(AppointmentStatus status) {

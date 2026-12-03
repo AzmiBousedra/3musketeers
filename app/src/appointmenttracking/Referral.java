@@ -5,8 +5,6 @@ import appointmenttracking.types.ReferralStatus;
 import appointmenttracking.types.ReferralType;
 
 public class Referral {
-    private static int nextId = 1;
-
     private int referralId;
     private String clinicalReason;
     private Priority priority;
@@ -14,10 +12,10 @@ public class Referral {
     private ReferralType type;
     private Patient patient;
     private HealthcareProfessional referringProfessional;
-    private HealthcareProfessional requestedProfessional;
-    private Specialty requestedSpecialty;
+    private HealthcareProfessional requestedProfessional; // 0..1
+    private Specialty requestedSpecialty; // 0..1
 
-    public Referral(String clinicalReason, Priority priority, ReferralStatus status, ReferralType type,
+    public Referral(int referralId, String clinicalReason, Priority priority, ReferralStatus status, ReferralType type,
             Patient patient, HealthcareProfessional referringProfessional,
             HealthcareProfessional requestedProfessional, Specialty requestedSpecialty) {
         if (referringProfessional == null) {
@@ -29,7 +27,7 @@ public class Referral {
         if (patient == null) {
             throw new IllegalArgumentException("a referral needs a patient");
         }
-        this.referralId = nextId++;
+        this.referralId = referralId;
         this.clinicalReason = clinicalReason;
         this.priority = priority;
         this.status = status;

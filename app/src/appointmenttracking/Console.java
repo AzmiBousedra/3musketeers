@@ -9,11 +9,10 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.time.DayOfWeek;
-import java.util.Set;
 import java.util.List;
 
 import appointmenttracking.lists.*;
+import appointmenttracking.persistence.*;
 import appointmenttracking.types.*;
 
 // Controller Console in the class diagram
@@ -22,26 +21,44 @@ public class Console {
 	static final String CSV_HEADER = "First Name,Last Name,Title,Specialty,Date,Start,End";
 
 	private User currentUser;
-	private PatientList patientList = new PatientList();
-	private StaffList staffList = new StaffList();
-	private ReferralList referralList = new ReferralList();
-	private AppointmentList appointmentList = new AppointmentList();
-	private SpecialtyList specialtyList = new SpecialtyList();
-	private ServiceList serviceList = new ServiceList();
+	private PatientList patientList;
+	private StaffList staffList;
+	private ReferralList referralList;
+	private AppointmentList appointmentList;
+	private SpecialtyList specialtyList;
+	private ServiceList serviceList;
+	private DatabaseConnection db;
 	private Patient selectedPatient;
 
+	// not persisted yet (resource and waitlist mappers are not written)
 	private Waitlist waitList = new Waitlist();
 	private ResourceList resourceList = new ResourceList();
 
-	public Console() {
-		MedicalService general = new MedicalService(1, "General consultation", 30, false);
-		MedicalService followUp = new MedicalService(2, "Follow-up visit", 15, false);
-		MedicalService specialist = new MedicalService(3, "Specialist consultation", 60, true);
-		MedicalService extended = new MedicalService(4, "Extended consultation", 45, false);
-		serviceList.addService(general);
-		serviceList.addService(followUp);
-		serviceList.addService(specialist);
-		serviceList.addService(extended);
+	public Console(String databaseFile) {
+		db = new DatabaseConnection("jdbc:sqlite:" + databaseFile);
+		db.initSchema();
+
+		// one mapper per class, shared so every list sees the same identity map
+		SpecialtyMapper specialtyMapper = new SpecialtyMapper(db);
+		ServiceMapper serviceMapper = new ServiceMapper(db);
+		TimeSlotMapper timeSlotMapper = new TimeSlotMapper(db);
+		HealthcareProfessionalMapper hcpMapper = new HealthcareProfessionalMapper(db, specialtyMapper, timeSlotMapper);
+		PatientMapper patientMapper = new PatientMapper(db);
+		StaffMapper staffMapper = new StaffMapper(db);
+		ReferralMapper referralMapper = new ReferralMapper(db, patientMapper, hcpMapper, specialtyMapper);
+
+		specialtyList = new SpecialtyList(specialtyMapper);
+		serviceList = new ServiceList(serviceMapper);
+		staffList = new StaffList(staffMapper, hcpMapper);
+		patientList = new PatientList(patientMapper);
+		referralList = new ReferralList(referralMapper);
+		appointmentList = new AppointmentList(new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper,
+				timeSlotMapper, referralMapper, staffMapper), timeSlotMapper);
+
+		seedService(1, "General consultation", 30, false);
+		seedService(2, "Follow-up visit", 15, false);
+		seedService(3, "Specialist consultation", 60, true);
+		seedService(4, "Extended consultation", 45, false);
 
 		Room room101 = new Room("Room 101", "101");
 		Room room102 = new Room("Room 102", "102");
@@ -50,12 +67,18 @@ public class Console {
 		for (Resource r : new Resource[] { room101, room102, ecg, nurse }) {
 			resourceList.addResource(r);
 		}
-		general.addRequiredResource(room101);
-		followUp.addRequiredResource(room101);
-		extended.addRequiredResource(room101);
-		extended.addRequiredResource(ecg);
-		specialist.addRequiredResource(room102);
-		specialist.addRequiredResource(nurse);
+		serviceList.findService(1).addRequiredResource(room101);
+		serviceList.findService(2).addRequiredResource(room101);
+		serviceList.findService(4).addRequiredResource(room101);
+		serviceList.findService(4).addRequiredResource(ecg);
+		serviceList.findService(3).addRequiredResource(room102);
+		serviceList.findService(3).addRequiredResource(nurse);
+	}
+
+	private void seedService(int id, String name, int duration, boolean referral) {
+		if (serviceList.findService(id) == null) {
+			serviceList.addService(new MedicalService(id, name, duration, referral));
+		}
 	}
 
 	public StaffList getStaffList() {
@@ -227,7 +250,10 @@ public class Console {
 	// UC-21 Create Availability: returns the number of time slots created
 	public int createAvailability(HealthcareProfessional hcp, LocalDate startDate, LocalDate endDate,
 			LocalTime startTime, LocalTime endTime, RepetitionPattern pattern, int duration) {
-		return hcp.getAvailability().createAvailability(startDate, endDate, startTime, endTime, pattern, duration);
+		int created = hcp.getAvailability().createAvailability(startDate, endDate, startTime, endTime, pattern,
+				duration);
+		staffList.updateProfessional(hcp); // persist the new slots
+		return created;
 	}
 
 	public Appointment requestAppointment(Patient patient, HealthcareProfessional hcp,
@@ -244,6 +270,7 @@ public class Console {
 		if (currentUser instanceof AdministrativeStaff) {
 			appointment.setBookedBy((AdministrativeStaff) currentUser);
 		}
+		appointmentList.updateAppointment(appointment); // persist referral and bookedBy
 		return appointment;
 	}
 
@@ -263,6 +290,7 @@ public class Console {
 			throw new IllegalStateException("only a booked appointment can be closed");
 		}
 		appointment.setAdditionalNotes(notes);
+		appointmentList.updateAppointment(appointment);
 		return appointment;
 	}
 
@@ -373,4 +401,23 @@ public class Console {
 		appointment.allocateResource(resource);
 	}
 
+	// Export Appointments to iCalendar (ICalGateway wraps iCal4j)
+	public int exportAppointments(HealthcareProfessional hcp, LocalDate startDate, String fileName)
+			throws IOException {
+		List<Appointment> appointments = appointmentList.findByProfessional(hcp, startDate);
+		new ICalGateway().exportProfessionalCalendar(appointments, fileName);
+		return appointments.size();
+	}
+
+	public int exportAppointments(Patient patient, LocalDate startDate, String fileName) throws IOException {
+		List<Appointment> appointments = appointmentList.findByPatient(patient, startDate);
+		new ICalGateway().exportPatientCalendar(appointments, fileName);
+		return appointments.size();
+	}
+
+	public int exportAppointments(ReferralType type, LocalDate startDate, String fileName) throws IOException {
+		List<Appointment> appointments = appointmentList.findByReferralType(type, startDate);
+		new ICalGateway().exportReferralCalendar(appointments, fileName);
+		return appointments.size();
+	}
 }

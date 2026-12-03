@@ -10,19 +10,28 @@ import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.MedicalService;
 import appointmenttracking.Resource;
 import appointmenttracking.TimeSlot;
+import appointmenttracking.persistence.AppointmentMapper;
+import appointmenttracking.persistence.TimeSlotMapper;
 import appointmenttracking.types.AppointmentStatus;
 import appointmenttracking.types.ReferralType;
 import appointmenttracking.types.TimeSlotStatus;
 
 public class AppointmentList {
-    private List<Appointment> appointments = new ArrayList<>();
+    private List<Appointment> appointments;
+    private AppointmentMapper appointmentMapper;
+    private TimeSlotMapper timeSlotMapper;
+
+    public AppointmentList(AppointmentMapper appointmentMapper, TimeSlotMapper timeSlotMapper) {
+        this.appointmentMapper = appointmentMapper;
+        this.timeSlotMapper = timeSlotMapper;
+        this.appointments = appointmentMapper.findAll();
+    }
 
     public Appointment createAppointment(Patient patient, HealthcareProfessional hcp, MedicalService service,
             TimeSlot slot) {
         if (slot.getStatus() != TimeSlotStatus.Available) {
             throw new IllegalStateException("Time slot is no longer available.");
         }
-        // slot length = service duration
         if (slot.getDuration() != service.getDuration()) {
             throw new IllegalArgumentException("slot length (" + slot.getDuration()
                     + " min) does not match the service duration (" + service.getDuration() + " min)");
@@ -33,8 +42,10 @@ public class AppointmentList {
                 throw new IllegalStateException("professional is already booked at that time");
             }
         }
-        Appointment appointment = new Appointment(patient, hcp, service, slot);
+        Appointment appointment = new Appointment(patient, hcp, service, slot); // checks OCL BookedWithin...
+        appointmentMapper.insert(appointment);
         slot.setStatus(TimeSlotStatus.Booked);
+        timeSlotMapper.update(slot);
         appointments.add(appointment);
         return appointment;
     }
@@ -109,7 +120,13 @@ public class AppointmentList {
             throw new IllegalArgumentException("appointment not found");
         }
         a.cancel();
+        appointmentMapper.update(a);
+        timeSlotMapper.update(a.getSlot());
         return a.getSlot();
+    }
+
+    public void updateAppointment(Appointment a) {
+        appointmentMapper.update(a);
     }
 
     // an appointment booked without a referral counts as ReferralType.None

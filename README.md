@@ -15,9 +15,6 @@ SOEN 342 Project
 | UC-03 | Cancel Appointment |
 | UC-04 | Confirm Appointment |
 | UC-05 | Register Patient |
-| UC-06 | Generate Invoice |
-| UC-07 | Register Payment |
-| UC-08 | Issue Prescription |
 | UC-09 | Authenticate User |
 | UC-20 | Search Availability |
 | UC-21 | Create Availability |
@@ -27,6 +24,7 @@ SOEN 342 Project
 | UC-25 | Identify Eligible Waitlisted Patients |
 | UC-26 | Offer Appointment to Waitlisted Patient |
 | UC-29 | Allocate Resources |
+| UC-31 | Export Appointments to iCalendar (.ics) |
 
 ## Non-Critical Use Cases
 
@@ -44,3 +42,8 @@ SOEN 342 Project
 | UC-19 | Search Patient by Name |
 | UC-27 | Remove Patient from Waiting List |
 | UC-28 | Change Waiting List Priority |
+| UC-30 | Close Appointment |
+
+## How to run 
+simply run Main.Java
+./3musketeers/app/src/appointmenttracking/Main.java

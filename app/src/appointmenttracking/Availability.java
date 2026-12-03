@@ -46,6 +46,10 @@ public class Availability {
 		timeSlots.add(slot);
 	}
 
+	public List<TimeSlot> getTimeSlots() {
+		return timeSlots;
+	}
+
 	public List<TimeSlot> findAvailableSlots(AvailabilityRange range) {
 		List<TimeSlot> availableSlots = new ArrayList<>();
 
