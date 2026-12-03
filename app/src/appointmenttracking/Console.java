@@ -12,6 +12,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import appointmenttracking.lists.*;
+import appointmenttracking.persistence.*;
 
 // Controller Console in the class diagram
 public class Console {
@@ -19,20 +20,40 @@ public class Console {
 	static final String CSV_HEADER = "First Name,Last Name,Title,Specialty,Date,Start,End";
 
 	private User currentUser;
-	private PatientList patientList = new PatientList();
-	private StaffList staffList = new StaffList();
-	private ReferralList referralList = new ReferralList();
-	private AppointmentList appointmentList = new AppointmentList();
-	private SpecialtyList specialtyList = new SpecialtyList();
-	private ServiceList serviceList = new ServiceList();
+	private PatientList patientList;
+	private StaffList staffList;
+	private ReferralList referralList;
+	private AppointmentList appointmentList;
+	private SpecialtyList specialtyList;
+	private ServiceList serviceList;
+	private DatabaseConnection db;
 	private Patient selectedPatient;
 
-	public Console() {
-		// shortcut: fixed service catalogue, nothing loads services yet; import them
-		// once persistence lands (iteration III)
-		serviceList.addService(new MedicalService(1, "General consultation", 30, false));
-		serviceList.addService(new MedicalService(2, "Follow-up visit", 15, false));
-		serviceList.addService(new MedicalService(3, "Specialist consultation", 60, true));
+	public Console(String databaseFile) {
+		db = new DatabaseConnection("jdbc:sqlite:" + databaseFile);
+		db.initSchema();
+
+		// one mapper per class, shared so every list sees the same identity map
+		SpecialtyMapper specialtyMapper = new SpecialtyMapper(db);
+		ServiceMapper serviceMapper = new ServiceMapper(db);
+		TimeSlotMapper timeSlotMapper = new TimeSlotMapper(db);
+		HealthcareProfessionalMapper hcpMapper = new HealthcareProfessionalMapper(db, specialtyMapper, timeSlotMapper);
+		PatientMapper patientMapper = new PatientMapper(db);
+
+		specialtyList = new SpecialtyList(specialtyMapper);
+		serviceList = new ServiceList(serviceMapper);
+		staffList = new StaffList(new StaffMapper(db), hcpMapper);
+		patientList = new PatientList(patientMapper);
+		appointmentList = new AppointmentList(
+				new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper, timeSlotMapper), timeSlotMapper);
+		referralList = new ReferralList(new ReferralMapper(db, patientMapper, hcpMapper, specialtyMapper));
+
+		// shortcut: fixed service catalogue seeded into an empty database, no UC manages services
+		if (serviceList.getServices().isEmpty()) {
+			serviceList.addService(new MedicalService(1, "General consultation", 30, false));
+			serviceList.addService(new MedicalService(2, "Follow-up visit", 15, false));
+			serviceList.addService(new MedicalService(3, "Specialist consultation", 60, true));
+		}
 	}
 
 	public StaffList getStaffList() {
@@ -118,7 +139,7 @@ public class Console {
 						staffList.addProfessional(professional);
 					}
 
-					professional.getAvailability().addTimeSlot(new TimeSlot(date, start, end));
+					staffList.addTimeSlot(professional, new TimeSlot(date, start, end));
 					imported++;
 				} catch (RuntimeException e) {
 					System.out.println("Line " + lineNumber + " skipped: " + e.getMessage());

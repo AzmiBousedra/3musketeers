@@ -17,7 +17,7 @@ public class Main {
 	static final String DATA_DIR = Files.isDirectory(Path.of("data")) ? "data/" : "app/data/";
 
 	public static void main(String[] args) {
-		Console console = new Console();
+		Console console = new Console(DATA_DIR + "clinic.db");
 		Scanner in = new Scanner(System.in);
 
 		while (true) {
@@ -207,6 +207,7 @@ public class Main {
 
 						professional.getAvailability().createAvailability(startDate, endDate, selectedDays, startTime,
 								endTime);
+						console.getStaffList().updateProfessional(professional);
 
 						System.out.println("Availability created successfully.");
 						break;

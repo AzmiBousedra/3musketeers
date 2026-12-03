@@ -1,17 +1,24 @@
 package appointmenttracking.lists;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import appointmenttracking.Referral;
 import appointmenttracking.Patient;
 import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.MedicalService;
+import appointmenttracking.persistence.ReferralMapper;
 
 public class ReferralList {
-    private List<Referral> referrals = new ArrayList<>();
+    private List<Referral> referrals;
+    private ReferralMapper referralMapper;
+
+    public ReferralList(ReferralMapper referralMapper) {
+        this.referralMapper = referralMapper;
+        this.referrals = referralMapper.findAll();
+    }
 
     public void addReferral(Referral referral) {
+        referralMapper.insert(referral);
         referrals.add(referral);
     }
 

@@ -7,18 +7,42 @@ import appointmenttracking.AdministrativeStaff;
 import appointmenttracking.AvailabilityRange;
 import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.Specialty;
+import appointmenttracking.TimeSlot;
+import appointmenttracking.persistence.HealthcareProfessionalMapper;
+import appointmenttracking.persistence.StaffMapper;
 
 public class StaffList {
 
-	private List<AdministrativeStaff> staff = new ArrayList<>();
-	private List<HealthcareProfessional> professionals = new ArrayList<>();
+	private List<AdministrativeStaff> staff;
+	private List<HealthcareProfessional> professionals;
+	private StaffMapper staffMapper;
+	private HealthcareProfessionalMapper hcpMapper;
+
+	public StaffList(StaffMapper staffMapper, HealthcareProfessionalMapper hcpMapper) {
+		this.staffMapper = staffMapper;
+		this.hcpMapper = hcpMapper;
+		this.staff = staffMapper.findAll();
+		this.professionals = hcpMapper.findAll();
+	}
 
 	public void addStaff(AdministrativeStaff staffMember) {
+		staffMapper.insert(staffMember);
 		staff.add(staffMember);
 	}
 
 	public void addProfessional(HealthcareProfessional professional) {
+		hcpMapper.insert(professional);
 		professionals.add(professional);
+	}
+
+	public void addTimeSlot(HealthcareProfessional hcp, TimeSlot slot) {
+		hcp.getAvailability().addTimeSlot(slot);
+		hcpMapper.update(hcp);
+	}
+
+	// persists slots added straight to the professional's Availability (UC-21)
+	public void updateProfessional(HealthcareProfessional hcp) {
+		hcpMapper.update(hcp);
 	}
 
 	public List<HealthcareProfessional> findProfessionals(Specialty specialty) {
