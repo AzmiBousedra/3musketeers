@@ -6,14 +6,14 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import appointmenttracking.lists.*;
 import appointmenttracking.persistence.*;
-import appointmenttracking.types.ReferralType;
+import appointmenttracking.types.*;
 
 // Controller Console in the class diagram
 public class Console {
@@ -30,6 +30,10 @@ public class Console {
 	private DatabaseConnection db;
 	private Patient selectedPatient;
 
+	// not persisted yet (resource and waitlist mappers are not written)
+	private Waitlist waitList = new Waitlist();
+	private ResourceList resourceList = new ResourceList();
+
 	public Console(String databaseFile) {
 		db = new DatabaseConnection("jdbc:sqlite:" + databaseFile);
 		db.initSchema();
@@ -40,20 +44,40 @@ public class Console {
 		TimeSlotMapper timeSlotMapper = new TimeSlotMapper(db);
 		HealthcareProfessionalMapper hcpMapper = new HealthcareProfessionalMapper(db, specialtyMapper, timeSlotMapper);
 		PatientMapper patientMapper = new PatientMapper(db);
+		StaffMapper staffMapper = new StaffMapper(db);
+		ReferralMapper referralMapper = new ReferralMapper(db, patientMapper, hcpMapper, specialtyMapper);
 
 		specialtyList = new SpecialtyList(specialtyMapper);
 		serviceList = new ServiceList(serviceMapper);
-		staffList = new StaffList(new StaffMapper(db), hcpMapper);
+		staffList = new StaffList(staffMapper, hcpMapper);
 		patientList = new PatientList(patientMapper);
-		appointmentList = new AppointmentList(
-				new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper, timeSlotMapper), timeSlotMapper);
-		referralList = new ReferralList(new ReferralMapper(db, patientMapper, hcpMapper, specialtyMapper));
+		referralList = new ReferralList(referralMapper);
+		appointmentList = new AppointmentList(new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper,
+				timeSlotMapper, referralMapper, staffMapper), timeSlotMapper);
 
-		// shortcut: fixed service catalogue seeded into an empty database, no UC manages services
-		if (serviceList.getServices().isEmpty()) {
-			serviceList.addService(new MedicalService(1, "General consultation", 30, false));
-			serviceList.addService(new MedicalService(2, "Follow-up visit", 15, false));
-			serviceList.addService(new MedicalService(3, "Specialist consultation", 60, true));
+		seedService(1, "General consultation", 30, false);
+		seedService(2, "Follow-up visit", 15, false);
+		seedService(3, "Specialist consultation", 60, true);
+		seedService(4, "Extended consultation", 45, false);
+
+		Room room101 = new Room("Room 101", "101");
+		Room room102 = new Room("Room 102", "102");
+		Equipment ecg = new Equipment("ECG machine", EquipmentType.Diagnostic);
+		StaffResourceRole nurse = new StaffResourceRole("Nurse", "Registered Nurse");
+		for (Resource r : new Resource[] { room101, room102, ecg, nurse }) {
+			resourceList.addResource(r);
+		}
+		serviceList.findService(1).addRequiredResource(room101);
+		serviceList.findService(2).addRequiredResource(room101);
+		serviceList.findService(4).addRequiredResource(room101);
+		serviceList.findService(4).addRequiredResource(ecg);
+		serviceList.findService(3).addRequiredResource(room102);
+		serviceList.findService(3).addRequiredResource(nurse);
+	}
+
+	private void seedService(int id, String name, int duration, boolean referral) {
+		if (serviceList.findService(id) == null) {
+			serviceList.addService(new MedicalService(id, name, duration, referral));
 		}
 	}
 
@@ -67,6 +91,10 @@ public class Console {
 
 	public ServiceList getServiceList() {
 		return serviceList;
+	}
+
+	public ResourceList getResourceList() {
+		return resourceList;
 	}
 
 	// Login
@@ -135,6 +163,7 @@ public class Console {
 
 					HealthcareProfessional professional = findProfessional(firstName, lastName);
 					if (professional == null) {
+
 						professional = new HealthcareProfessional(password, firstName, lastName, title, false,
 								specialty);
 						staffList.addProfessional(professional);
@@ -155,12 +184,12 @@ public class Console {
 		int exported = 0;
 		try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(Path.of(fileName), StandardCharsets.UTF_8))) {
 			writer.println(CSV_HEADER);
-			AvailabilityRange allDates = new AvailabilityRange(LocalDate.MIN, LocalDate.MAX);
 			for (HealthcareProfessional professional : staffList.getProfessionals()) {
-				for (TimeSlot slot : professional.getAvailability().findAvailableSlots(allDates)) {
+				// every slot, booked ones included
+				for (TimeSlot slot : professional.getAvailability().getTimeSlots()) {
 					writer.println(String.join(",", professional.getFirstName(), professional.getLastName(),
-							professional.getTitle(), professional.getSpecialty().getName(),
-							slot.getDate().toString(), slot.getStartTime().toString(), slot.getEndTime().toString()));
+							professional.getTitle(), professional.getSpecialty().getName(), slot.getDate().toString(),
+							slot.getStartTime().toString(), slot.getEndTime().toString()));
 					exported++;
 				}
 			}
@@ -180,7 +209,7 @@ public class Console {
 	// UC-20 Search Availability
 	public List<HealthcareProfessional> searchProfessionals(Specialty specialty, AvailabilityRange range) {
 
-		return staffList.findAvailableProfessionals(specialty, range);
+		return staffList.findAvailableProfessional(specialty, range);
 	}
 
 	public List<TimeSlot> getAvailableSlots(HealthcareProfessional hcp, AvailabilityRange range) {
@@ -218,49 +247,177 @@ public class Console {
 		return null;
 	}
 
+	// UC-21 Create Availability: returns the number of time slots created
+	public int createAvailability(HealthcareProfessional hcp, LocalDate startDate, LocalDate endDate,
+			LocalTime startTime, LocalTime endTime, RepetitionPattern pattern, int duration) {
+		int created = hcp.getAvailability().createAvailability(startDate, endDate, startTime, endTime, pattern,
+				duration);
+		staffList.updateProfessional(hcp); // persist the new slots
+		return created;
+	}
+
 	public Appointment requestAppointment(Patient patient, HealthcareProfessional hcp,
 			MedicalService medicalService, TimeSlot timeSlot) {
+		Referral referral = null;
 		if (medicalService.requiresReferral()) {
-			Referral referral = referralList.findReferral(patient, hcp, medicalService);
+			referral = referralList.findReferral(patient, hcp, medicalService);
 			if (referral == null) {
 				throw new IllegalStateException("Referral needed but missing.");
 			}
 		}
-		if (!timeSlot.isAvailable()) {
-			throw new IllegalStateException("Time slot is no longer available.");
+		Appointment appointment = appointmentList.createAppointment(patient, hcp, medicalService, timeSlot);
+		appointment.setReferral(referral);
+		if (currentUser instanceof AdministrativeStaff) {
+			appointment.setBookedBy((AdministrativeStaff) currentUser);
 		}
-		return appointmentList.createAppointment(patient, hcp, medicalService, timeSlot);
+		appointmentList.updateAppointment(appointment); // persist referral and bookedBy
+		return appointment;
 	}
-	
-	// Export Appointments to iCalendar
-	public int exportAppointments(HealthcareProfessional hcp,
-            LocalDate startDate, String fileName) throws IOException {
 
-        List<Appointment> appointments = appointmentList.findByProfessional(hcp, startDate);
+	// Cancel an appointment; returns the waitlist entries eligible for the freed
+	// slot, best first
+	public List<WaitlistEntry> cancelAppointment(int appointmentId) {
+		TimeSlot freed = appointmentList.cancelAppointment(appointmentId);
+		return waitList.findEligible(freed);
+	}
 
-        ICalGateway gateway = new ICalGateway();
-        gateway.exportProfessionalCalendar(appointments, fileName);
+	public Appointment closeAppointment(int appointmentId, String notes) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		if (appointment.getStatus() != AppointmentStatus.Booked) {
+			throw new IllegalStateException("only a booked appointment can be closed");
+		}
+		appointment.setAdditionalNotes(notes);
+		appointmentList.updateAppointment(appointment);
+		return appointment;
+	}
 
-        return appointments.size();
-    }
+	// Waitlist
+	public WaitlistEntry addToWaitlist(int patientId, LocalDate preferredStartDate, LocalDate preferredEndDate,
+			ReferralType referralType, String description, int serviceId, Integer professionalId,
+			Specialty specialty) {
+		Patient patient = patientList.findPatientById(patientId);
+		if (patient == null) {
+			throw new IllegalArgumentException("patient not found");
+		}
+		MedicalService service = serviceList.findService(serviceId);
+		if (service == null) {
+			throw new IllegalArgumentException("service not found");
+		}
+		HealthcareProfessional hcp = null;
+		if (professionalId != null) {
+			hcp = staffList.findProfessionalById(professionalId);
+			if (hcp == null) {
+				throw new IllegalArgumentException("professional not found");
+			}
+		}
+		return waitList.createEntry(patient, service, preferredStartDate, preferredEndDate, referralType,
+				description, hcp, specialty);
+	}
 
-    public int exportAppointments(Patient patient, LocalDate startDate, String fileName) throws IOException {
+	public List<WaitlistEntry> identifyEligibleWaitlistedPatients(TimeSlot slot) {
+		return waitList.findEligible(slot);
+	}
 
-        List<Appointment> appointments = appointmentList.findByPatient(patient, startDate);
+	public AppointmentOffer createAppointmentOffer(int entryId, TimeSlot slot) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		return entry.createOffer(slot);
+	}
 
-        ICalGateway gateway = new ICalGateway();
-        gateway.exportPatientCalendar(appointments, fileName);
+	public void removeFromWaitlist(int entryId) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		waitList.removeEntry(entry);
+	}
 
-        return appointments.size();
-    }
+	public void changeWaitlistPriority(int entryId, Priority priority) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		if (entry.getStatus() != WaitlistStatus.Waiting) {
+			throw new IllegalStateException("only a waiting entry can change priority");
+		}
+		entry.setPriority(priority);
+	}
 
-    public int exportAppointments(ReferralType type, LocalDate startDate, String fileName) throws IOException {
+	// Accepted books the offered slot for the entry's patient and fulfils the entry
+	public void recordOfferResponse(int offerId, OfferStatus response) {
+		AppointmentOffer offer = waitList.findOffer(offerId);
+		if (offer == null) {
+			throw new IllegalArgumentException("offer not found");
+		}
+		if (offer.getStatus() != OfferStatus.Pending) {
+			throw new IllegalStateException("offer already answered");
+		}
+		if (response != OfferStatus.Accepted && response != OfferStatus.Declined) {
+			throw new IllegalArgumentException("response must be Accepted or Declined");
+		}
+		if (response == OfferStatus.Accepted) {
+			WaitlistEntry entry = offer.getEntry();
+			Appointment appointment = requestAppointment(entry.getPatient(), offer.getSlot().getProfessional(),
+					entry.getService(), offer.getSlot());
+			offer.setAppointment(appointment);
+			offer.setStatus(OfferStatus.Accepted);
+			entry.setStatus(WaitlistStatus.Fulfilled);
+		} else {
+			offer.setStatus(OfferStatus.Declined);
+		}
+	}
 
-        List<Appointment> appointments = appointmentList.findByReferralType(type, startDate, referralList);
+	// Resources
+	// Required resources of the appointment's service that are free for its slot
+	// and not yet allocated
+	public List<Resource> getAvailableResources(int appointmentId) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		List<Resource> available = new ArrayList<>();
+		for (Resource r : appointment.getService().getRequiredResources()) {
+			if (!appointment.getResources().contains(r) && r.isAvailableFor(appointment.getSlot())) {
+				available.add(r);
+			}
+		}
+		return available;
+	}
 
-        ICalGateway gateway = new ICalGateway();
-        gateway.exportReferralCalendar(appointments, fileName);
+	public void allocateResource(int appointmentId, int resourceId) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		Resource resource = resourceList.findResource(resourceId);
+		if (resource == null) {
+			throw new IllegalArgumentException("resource not found");
+		}
+		appointment.allocateResource(resource);
+	}
 
-        return appointments.size();
-    }
+	// Export Appointments to iCalendar (ICalGateway wraps iCal4j)
+	public int exportAppointments(HealthcareProfessional hcp, LocalDate startDate, String fileName)
+			throws IOException {
+		List<Appointment> appointments = appointmentList.findByProfessional(hcp, startDate);
+		new ICalGateway().exportProfessionalCalendar(appointments, fileName);
+		return appointments.size();
+	}
+
+	public int exportAppointments(Patient patient, LocalDate startDate, String fileName) throws IOException {
+		List<Appointment> appointments = appointmentList.findByPatient(patient, startDate);
+		new ICalGateway().exportPatientCalendar(appointments, fileName);
+		return appointments.size();
+	}
+
+	public int exportAppointments(ReferralType type, LocalDate startDate, String fileName) throws IOException {
+		List<Appointment> appointments = appointmentList.findByReferralType(type, startDate);
+		new ICalGateway().exportReferralCalendar(appointments, fileName);
+		return appointments.size();
+	}
 }

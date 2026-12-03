@@ -10,7 +10,8 @@ import java.util.stream.Stream;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.DayOfWeek;
-import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.Set;
 
 public class Main {
 
@@ -194,7 +195,7 @@ public class Main {
 						System.out.print("Weekdays (ex: TUESDAY,WEDNESDAY): ");
 						String[] days = in.nextLine().split(",");
 
-						List<DayOfWeek> selectedDays = new ArrayList<>();
+						Set<DayOfWeek> selectedDays = EnumSet.noneOf(DayOfWeek.class);
 						for (String day : days) {
 							selectedDays.add(DayOfWeek.valueOf(day.trim().toUpperCase()));
 						}
@@ -205,11 +206,13 @@ public class Main {
 						System.out.print("End time (ex: 12:00): ");
 						LocalTime endTime = LocalTime.parse(in.nextLine().trim());
 
-						professional.getAvailability().createAvailability(startDate, endDate, selectedDays, startTime,
-								endTime);
-						console.getStaffList().updateProfessional(professional);
+						System.out.print("Slot length in minutes (ex: 30): ");
+						int duration = Integer.parseInt(in.nextLine().trim());
 
-						System.out.println("Availability created successfully.");
+						int created = console.createAvailability(professional, startDate, endDate, startTime, endTime,
+								RepetitionPattern.weekly(selectedDays), duration);
+
+						System.out.println(created + " time slot(s) created.");
 						break;
 					}
 					case "4": { // UC-22 Import Data from CSV

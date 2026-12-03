@@ -58,7 +58,7 @@ public class StaffList {
 		return matchingProfessionals;
 	}
 
-	public List<HealthcareProfessional> findAvailableProfessionals(
+	public List<HealthcareProfessional> findAvailableProfessional(
 			Specialty specialty, AvailabilityRange range) {
 
 		List<HealthcareProfessional> availableProfessionals = new ArrayList<>();

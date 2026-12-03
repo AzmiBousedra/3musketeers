@@ -15,9 +15,18 @@ public class Referral {
     private HealthcareProfessional requestedProfessional; // 0..1
     private Specialty requestedSpecialty; // 0..1
 
-    public Referral(int referralId, String clinicalReason, Priority priority, ReferralStatus status,
-            ReferralType type, Patient patient, HealthcareProfessional referringProfessional,
+    public Referral(int referralId, String clinicalReason, Priority priority, ReferralStatus status, ReferralType type,
+            Patient patient, HealthcareProfessional referringProfessional,
             HealthcareProfessional requestedProfessional, Specialty requestedSpecialty) {
+        if (referringProfessional == null) {
+            throw new IllegalArgumentException("a referral needs a referring professional");
+        }
+        if (requestedProfessional == null && requestedSpecialty == null) {
+            throw new IllegalArgumentException("a referral needs a requested specialty or professional");
+        }
+        if (patient == null) {
+            throw new IllegalArgumentException("a referral needs a patient");
+        }
         this.referralId = referralId;
         this.clinicalReason = clinicalReason;
         this.priority = priority;
@@ -45,7 +54,11 @@ public class Referral {
         return status;
     }
 
-    public ReferralType getType() {
+    public void setStatus(ReferralStatus status) {
+        this.status = status;
+    }
+
+    public ReferralType getReferralType() {
         return type;
     }
 

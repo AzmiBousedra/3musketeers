@@ -6,6 +6,7 @@ import appointmenttracking.Referral;
 import appointmenttracking.Patient;
 import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.MedicalService;
+import appointmenttracking.types.ReferralStatus;
 import appointmenttracking.persistence.ReferralMapper;
 
 public class ReferralList {
@@ -22,12 +23,21 @@ public class ReferralList {
         referrals.add(referral);
     }
 
-    // the referral names the requested professional or specialty, not the service (Data Model)
+    public List<Referral> getReferrals() {
+        return referrals;
+    }
+
     public Referral findReferral(Patient patient, HealthcareProfessional hcp, MedicalService service) {
         for (Referral r : referrals) {
-            if (r.getPatient().equals(patient) && (hcp.equals(r.getRequestedProfessional())
-                    || (r.getRequestedSpecialty() != null
-                            && r.getRequestedSpecialty().getName().equalsIgnoreCase(hcp.getSpecialty().getName())))) {
+            if (!r.getPatient().equals(patient) || r.getStatus() == ReferralStatus.Denied) {
+                continue;
+            }
+            if (r.getRequestedProfessional() != null) {
+                if (r.getRequestedProfessional().equals(hcp)) {
+                    return r;
+                }
+            } else if (r.getRequestedSpecialty() != null && hcp.getSpecialty() != null
+                    && r.getRequestedSpecialty().sameAs(hcp.getSpecialty())) {
                 return r;
             }
         }

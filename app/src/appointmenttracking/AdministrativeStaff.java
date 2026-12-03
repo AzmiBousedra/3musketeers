@@ -12,4 +12,8 @@ public class AdministrativeStaff extends User {
         return role;
     }
 
+    public void setRole(String role) {
+        this.role = role;
+    }
+
 }
