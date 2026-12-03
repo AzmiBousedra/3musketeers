@@ -1,15 +1,22 @@
 package appointmenttracking.lists;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import appointmenttracking.Specialty;
+import appointmenttracking.persistence.SpecialtyMapper;
 
 public class SpecialtyList {
 
-	private List<Specialty> specialties = new ArrayList<>();
+	private List<Specialty> specialties;
+	private SpecialtyMapper specialtyMapper;
+
+	public SpecialtyList(SpecialtyMapper specialtyMapper) {
+		this.specialtyMapper = specialtyMapper;
+		this.specialties = specialtyMapper.findAll();
+	}
 
 	public void addSpecialty(Specialty specialty) {
+		specialtyMapper.insert(specialty);
 		specialties.add(specialty);
 	}
 

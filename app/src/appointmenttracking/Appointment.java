@@ -21,7 +21,7 @@ public class Appointment {
         this.hcp = hcp;
         this.service = service;
         this.slot = slot;
-        this.status = AppointmentStatus.Confirmed;
+        this.status = AppointmentStatus.Booked;
     }
 
     public void setStatus(AppointmentStatus status) {
@@ -34,6 +34,11 @@ public class Appointment {
 
     public int getAppointmentId() {
         return appointmentId;
+    }
+
+    public void setAppointmentId(int appointmentId) {
+        this.appointmentId = appointmentId;
+        nextId = Math.max(nextId, appointmentId + 1);
     }
 
     public AppointmentStatus getStatus() {

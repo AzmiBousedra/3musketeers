@@ -1,35 +1,30 @@
 package appointmenttracking.lists;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import appointmenttracking.Patient;
+import appointmenttracking.persistence.PatientMapper;
 
 public class PatientList {
-    private List<Patient> patients = new ArrayList<>();
+    private List<Patient> patients;
+    private PatientMapper patientMapper;
+
+    public PatientList(PatientMapper patientMapper) {
+        this.patientMapper = patientMapper;
+        this.patients = patientMapper.findAll();
+    }
 
     public void addPatient(Patient patient) {
+        patientMapper.insert(patient);
         patients.add(patient);
     }
 
     public Patient findPatient(String insuranceNumber) {
-        for (Patient patient : patients) {
-            // a patient is identified by RAMQ or private insurance number (UC-01)
-            if (insuranceNumber.equalsIgnoreCase(patient.getInsuranceNumber())
-                    || insuranceNumber.equalsIgnoreCase(patient.getRamqNumber())) {
-                return patient;
-            }
-        }
-        return null;
+        return patientMapper.findPatient(insuranceNumber);
     }
 
     public Patient findPatientById(int patientId) {
-        for (Patient patient : patients) {
-            if (patient.getId() == patientId) {
-                return patient;
-            }
-        }
-        return null;
+        return patientMapper.findPatientById(patientId);
     }
 
     public List<Patient> getPatients() {

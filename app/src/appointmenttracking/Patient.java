@@ -30,4 +30,16 @@ public class Patient extends User {
         return ramqNumber;
     }
 
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public String getInsuranceProvider() {
+        return insuranceProvider;
+    }
+
 }

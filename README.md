@@ -43,3 +43,7 @@ SOEN 342 Project
 | UC-27 | Remove Patient from Waiting List |
 | UC-28 | Change Waiting List Priority |
 | UC-30 | Close Appointment |
+
+## How to run 
+simply run Main.Java
+./3musketeers/app/src/appointmenttracking/Main.java

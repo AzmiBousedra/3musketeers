@@ -1,14 +1,21 @@
 package appointmenttracking.lists;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import appointmenttracking.MedicalService;
+import appointmenttracking.persistence.ServiceMapper;
 
 public class ServiceList {
-    private List<MedicalService> services = new ArrayList<>();
+    private List<MedicalService> services;
+    private ServiceMapper serviceMapper;
+
+    public ServiceList(ServiceMapper serviceMapper) {
+        this.serviceMapper = serviceMapper;
+        this.services = serviceMapper.findAll();
+    }
 
     public void addService(MedicalService service) {
+        serviceMapper.insert(service);
         services.add(service);
     }
 
