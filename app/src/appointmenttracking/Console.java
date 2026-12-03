@@ -30,7 +30,7 @@ public class Console {
 	private DatabaseConnection db;
 	private Patient selectedPatient;
 
-	private Waitlist waitList = new Waitlist();
+	private Waitlist waitList;
 	private ResourceList resourceList;
 
 	public Console(String databaseFile) {
@@ -52,9 +52,12 @@ public class Console {
 		staffList = new StaffList(staffMapper, hcpMapper);
 		patientList = new PatientList(patientMapper);
 		referralList = new ReferralList(referralMapper);
-		appointmentList = new AppointmentList(new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper,
-				timeSlotMapper, referralMapper, staffMapper, resourceMapper), timeSlotMapper);
+		AppointmentMapper appointmentMapper = new AppointmentMapper(db, patientMapper, hcpMapper, serviceMapper,
+				timeSlotMapper, referralMapper, staffMapper, resourceMapper);
+		appointmentList = new AppointmentList(appointmentMapper, timeSlotMapper);
 		resourceList = new ResourceList(resourceMapper);
+		waitList = new Waitlist(new WaitlistEntryMapper(db, patientMapper, serviceMapper, hcpMapper,
+				specialtyMapper, timeSlotMapper, appointmentMapper));
 
 		seedService(1, "General consultation", 30, false);
 		seedService(2, "Follow-up visit", 15, false);
@@ -324,6 +327,13 @@ public class Console {
 				throw new IllegalArgumentException("professional not found");
 			}
 		}
+		// the entry stores the specialty's id, so use the saved one with that name
+		if (specialty != null) {
+			specialty = specialtyList.findSpecialty(specialty.getName());
+			if (specialty == null) {
+				throw new IllegalArgumentException("specialty not found");
+			}
+		}
 		return waitList.createEntry(patient, service, preferredStartDate, preferredEndDate, referralType,
 				description, hcp, specialty);
 	}
@@ -337,7 +347,9 @@ public class Console {
 		if (entry == null) {
 			throw new IllegalArgumentException("waitlist entry not found");
 		}
-		return entry.createOffer(slot);
+		AppointmentOffer offer = entry.createOffer(slot);
+		waitList.updateEntry(entry);
+		return offer;
 	}
 
 	public void removeFromWaitlist(int entryId) {
@@ -357,6 +369,7 @@ public class Console {
 			throw new IllegalStateException("only a waiting entry can change priority");
 		}
 		entry.setPriority(priority);
+		waitList.updateEntry(entry);
 	}
 
 	// Accepted books the offered slot for the entry's patient and fulfils the entry
@@ -381,6 +394,7 @@ public class Console {
 		} else {
 			offer.setStatus(OfferStatus.Declined);
 		}
+		waitList.updateEntry(offer.getEntry());
 	}
 
 	// Resources
