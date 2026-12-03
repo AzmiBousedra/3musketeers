@@ -1,2 +1,6 @@
-/bin/
+# Gradle
+.gradle/
+build/
+
+bin/
 *.db
