@@ -22,6 +22,12 @@ public abstract class Resource {
         return resourceId;
     }
 
+    // used by ResourceMapper when loading a stored resource
+    public void setResourceId(int resourceId) {
+        this.resourceId = resourceId;
+        nextId = Math.max(nextId, resourceId + 1);
+    }
+
     public String getName() {
         return name;
     }
