@@ -7,7 +7,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import appointmenttracking.TimeSlot;
-import appointmenttracking.types.TimeslotStatus;
+import appointmenttracking.types.TimeSlotStatus;
 
 // A slot row belongs to its professional (Availability has no table), so new
 // slots are written through insert(slot, professionalId) by the professional's mapper.
@@ -35,7 +35,7 @@ public class TimeSlotMapper extends AbstractMapper<TimeSlot> {
 		TimeSlot slot = new TimeSlot(LocalDate.parse(row.getString("date")),
 				LocalTime.parse(row.getString("start_time")), LocalTime.parse(row.getString("end_time")));
 		slot.setSlotId(row.getInt("slot_id"));
-		slot.setStatus(TimeslotStatus.valueOf(row.getString("status")));
+		slot.setStatus(TimeSlotStatus.valueOf(row.getString("status")));
 		return slot;
 	}
 

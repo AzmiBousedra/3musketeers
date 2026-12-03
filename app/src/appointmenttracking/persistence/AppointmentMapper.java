@@ -13,14 +13,19 @@ public class AppointmentMapper extends AbstractMapper<Appointment> {
 	private HealthcareProfessionalMapper hcpMapper;
 	private ServiceMapper serviceMapper;
 	private TimeSlotMapper timeSlotMapper;
+	private ReferralMapper referralMapper;
+	private StaffMapper staffMapper;
 
 	public AppointmentMapper(DatabaseConnection db, PatientMapper patientMapper,
-			HealthcareProfessionalMapper hcpMapper, ServiceMapper serviceMapper, TimeSlotMapper timeSlotMapper) {
+			HealthcareProfessionalMapper hcpMapper, ServiceMapper serviceMapper, TimeSlotMapper timeSlotMapper,
+			ReferralMapper referralMapper, StaffMapper staffMapper) {
 		super(db);
 		this.patientMapper = patientMapper;
 		this.hcpMapper = hcpMapper;
 		this.serviceMapper = serviceMapper;
 		this.timeSlotMapper = timeSlotMapper;
+		this.referralMapper = referralMapper;
+		this.staffMapper = staffMapper;
 	}
 
 	@Override
@@ -34,24 +39,47 @@ public class AppointmentMapper extends AbstractMapper<Appointment> {
 		if (arrivalTime != null) {
 			appointment.setArrivalTime(LocalTime.parse(arrivalTime));
 		}
+		appointment.setAdditionalNotes(row.getString("additional_notes"));
+
+		int referralId = row.getInt("referral_id");
+		if (!row.wasNull()) {
+			appointment.setReferral(referralMapper.find(referralId));
+		}
+		int staffId = row.getInt("booked_by_staff_id");
+		if (!row.wasNull()) {
+			appointment.setBookedBy(staffMapper.find(staffId));
+		}
 		return appointment;
 	}
 
 	@Override
 	protected void doInsert(Appointment appointment) throws SQLException {
-		execute("INSERT INTO appointment (appointment_id, patient_id, slot_id, service_id, status, arrival_time) "
-				+ "VALUES (?, ?, ?, ?, ?, ?)", appointment.getAppointmentId(), appointment.getPatient().getId(),
-				appointment.getSlot().getSlotId(), appointment.getService().getServiceId(), appointment.getStatus(),
-				appointment.getArrivalTime());
+		execute("INSERT INTO appointment (appointment_id, patient_id, slot_id, service_id, referral_id, "
+				+ "booked_by_staff_id, status, arrival_time, additional_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				appointment.getAppointmentId(), appointment.getPatient().getId(), appointment.getSlot().getSlotId(),
+				appointment.getService().getServiceId(), referralIdOf(appointment), staffIdOf(appointment),
+				appointment.getStatus(), appointment.getArrivalTime(), appointment.getAdditionalNotes());
 	}
 
 	@Override
 	protected void doUpdate(Appointment appointment) throws SQLException {
-		execute("UPDATE appointment SET status = ?, arrival_time = ? WHERE appointment_id = ?",
-				appointment.getStatus(), appointment.getArrivalTime(), appointment.getAppointmentId());
+		execute("UPDATE appointment SET referral_id = ?, booked_by_staff_id = ?, status = ?, arrival_time = ?, "
+				+ "additional_notes = ? WHERE appointment_id = ?", referralIdOf(appointment),
+				staffIdOf(appointment), appointment.getStatus(), appointment.getArrivalTime(),
+				appointment.getAdditionalNotes(), appointment.getAppointmentId());
 	}
 
-	// the professional is not stored on the appointment: it is time_slot.professional_id (Data Model)
+	// null when the appointment has no referral / was not booked by staff
+	private Integer referralIdOf(Appointment appointment) {
+		return appointment.getReferral() == null ? null : appointment.getReferral().getReferralId();
+	}
+
+	private Integer staffIdOf(Appointment appointment) {
+		return appointment.getBookedBy() == null ? null : appointment.getBookedBy().getId();
+	}
+
+	// the professional is not stored on the appointment: it is
+	// time_slot.professional_id (Data Model)
 	@Override
 	protected String selectSql() {
 		return "SELECT appointment.*, time_slot.professional_id FROM appointment JOIN time_slot USING (slot_id)";

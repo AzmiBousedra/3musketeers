@@ -22,10 +22,6 @@ public class Availability {
 		return owner;
 	}
 
-	public List<TimeSlot> getTimeSlots() {
-		return Collections.unmodifiableList(timeSlots);
-	}
-
 	public boolean hasOverlap(TimeSlot slot) {
 		for (TimeSlot existing : timeSlots) {
 			if (existing.overlaps(slot)) {

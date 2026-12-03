@@ -43,7 +43,7 @@ public class ReferralMapper extends AbstractMapper<Referral> {
 				referral.getReferralId(), referral.getPatient().getId(), referral.getReferringProfessional().getId(),
 				referral.getRequestedProfessional() == null ? null : referral.getRequestedProfessional().getId(),
 				referral.getRequestedSpecialty() == null ? null : referral.getRequestedSpecialty().getSpecialtyId(),
-				referral.getType(), referral.getClinicalReason(), referral.getPriority(), referral.getStatus());
+				referral.getReferralType(), referral.getClinicalReason(), referral.getPriority(), referral.getStatus());
 	}
 
 	@Override
