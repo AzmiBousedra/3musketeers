@@ -44,3 +44,7 @@ SOEN 342 Project
 | UC-19 | Search Patient by Name |
 | UC-27 | Remove Patient from Waiting List |
 | UC-28 | Change Waiting List Priority |
+
+## How to run 
+simply run Main.Java
+./3musketeers/app/src/appointmenttracking/Main.java
