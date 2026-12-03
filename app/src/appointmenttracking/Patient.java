@@ -1,8 +1,6 @@
 package appointmenttracking;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Patient extends User {
     private LocalDate dateOfBirth;
@@ -22,12 +20,24 @@ public class Patient extends User {
         this.insuranceNumber = insuranceNumber;
     }
 
-    public String getInsuranceNumber() {
-        return insuranceNumber;
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
     }
 
     public String getRamqNumber() {
         return ramqNumber;
+    }
+
+    public String getInsuranceProvider() {
+        return insuranceProvider;
+    }
+
+    public String getInsuranceNumber() {
+        return insuranceNumber;
     }
 
 }

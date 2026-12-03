@@ -7,6 +7,7 @@ import appointmenttracking.AdministrativeStaff;
 import appointmenttracking.AvailabilityRange;
 import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.Specialty;
+import appointmenttracking.TimeSlot;
 
 public class StaffList {
 
@@ -21,13 +22,8 @@ public class StaffList {
 		professionals.add(professional);
 	}
 
-	public HealthcareProfessional findProfessionalByLicense(int licenseNumber) {
-		for (HealthcareProfessional professional : professionals) {
-			if (professional.getLicenseNumber() == licenseNumber) {
-				return professional;
-			}
-		}
-		return null;
+	public void addTimeSlot(HealthcareProfessional professional, TimeSlot slot) {
+		professional.getAvailability().addTimeSlot(slot);
 	}
 
 	public List<HealthcareProfessional> findProfessionals(Specialty specialty) {
@@ -43,7 +39,7 @@ public class StaffList {
 		return matchingProfessionals;
 	}
 
-	public List<HealthcareProfessional> findAvailableProfessionals(
+	public List<HealthcareProfessional> findAvailableProfessional(
 			Specialty specialty, AvailabilityRange range) {
 
 		List<HealthcareProfessional> availableProfessionals = new ArrayList<>();

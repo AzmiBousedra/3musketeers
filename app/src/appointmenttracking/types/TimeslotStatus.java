@@ -1,6 +1,6 @@
 package appointmenttracking.types;
 
-public enum TimeslotStatus {
+public enum TimeSlotStatus {
     Available,
     Booked
 }

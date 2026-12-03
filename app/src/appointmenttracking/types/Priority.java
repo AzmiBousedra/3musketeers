@@ -1,7 +1,6 @@
 package appointmenttracking.types;
 
-public enum ReferralPriority {
+public enum Priority {
     Urgent,
-    SemiUrgent,
     Normal
 }

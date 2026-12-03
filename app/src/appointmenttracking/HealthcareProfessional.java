@@ -2,21 +2,17 @@ package appointmenttracking;
 
 public class HealthcareProfessional extends User {
 
-	private int licenseNumber;
-	private String firstName;
-	private String lastName;
+	private String title;
 	private boolean external;
 	private Availability availability;
 	private Specialty specialty;
 
-	public HealthcareProfessional(String password, String firstName, String lastName, int licenseNumber,
+	public HealthcareProfessional(String password, String firstName, String lastName, String title,
 			boolean external, Specialty specialty) {
 		super(password, firstName, lastName);
-		this.licenseNumber = licenseNumber;
-		this.firstName = firstName;
-		this.lastName = lastName;
+		this.title = title;
 		this.external = external;
-		this.availability = new Availability();
+		this.availability = new Availability(this);
 		this.specialty = specialty;
 	}
 
@@ -32,11 +28,11 @@ public class HealthcareProfessional extends User {
 		return external;
 	}
 
-	public int getLicenseNumber() {
-		return licenseNumber;
+	public String getTitle() {
+		return title;
 	}
 
 	public String getFullName() {
-		return firstName + " " + lastName;
+		return getFirstName() + " " + getLastName();
 	}
 }

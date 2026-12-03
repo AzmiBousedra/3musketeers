@@ -6,15 +6,15 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.time.DayOfWeek;
+import java.util.Set;
 import java.util.List;
 
 import appointmenttracking.lists.*;
+import appointmenttracking.types.*;
 
 // Controller Console in the class diagram
 public class Console {
@@ -30,19 +30,32 @@ public class Console {
 	private ServiceList serviceList = new ServiceList();
 	private Patient selectedPatient;
 
-	// CSV details HealthcareProfessional doesn't hold (title, specialty, separate
-	// first/last name)
-	private Map<HealthcareProfessional, CsvDetails> csvDetails = new HashMap<>();
-
-	private record CsvDetails(String firstName, String lastName, String title, Specialty specialty) {
-	}
+	private Waitlist waitList = new Waitlist();
+	private ResourceList resourceList = new ResourceList();
 
 	public Console() {
-		// shortcut: fixed service catalogue, nothing loads services yet; import them
-		// once persistence lands (iteration III)
-		serviceList.addService(new MedicalService(1, "General consultation", 30, false));
-		serviceList.addService(new MedicalService(2, "Follow-up visit", 15, false));
-		serviceList.addService(new MedicalService(3, "Specialist consultation", 60, true));
+		MedicalService general = new MedicalService(1, "General consultation", 30, false);
+		MedicalService followUp = new MedicalService(2, "Follow-up visit", 15, false);
+		MedicalService specialist = new MedicalService(3, "Specialist consultation", 60, true);
+		MedicalService extended = new MedicalService(4, "Extended consultation", 45, false);
+		serviceList.addService(general);
+		serviceList.addService(followUp);
+		serviceList.addService(specialist);
+		serviceList.addService(extended);
+
+		Room room101 = new Room("Room 101", "101");
+		Room room102 = new Room("Room 102", "102");
+		Equipment ecg = new Equipment("ECG machine", EquipmentType.Diagnostic);
+		StaffResourceRole nurse = new StaffResourceRole("Nurse", "Registered Nurse");
+		for (Resource r : new Resource[] { room101, room102, ecg, nurse }) {
+			resourceList.addResource(r);
+		}
+		general.addRequiredResource(room101);
+		followUp.addRequiredResource(room101);
+		extended.addRequiredResource(room101);
+		extended.addRequiredResource(ecg);
+		specialist.addRequiredResource(room102);
+		specialist.addRequiredResource(nurse);
 	}
 
 	public StaffList getStaffList() {
@@ -55,6 +68,10 @@ public class Console {
 
 	public ServiceList getServiceList() {
 		return serviceList;
+	}
+
+	public ResourceList getResourceList() {
+		return resourceList;
 	}
 
 	// Login
@@ -124,14 +141,12 @@ public class Console {
 					HealthcareProfessional professional = findProfessional(firstName, lastName);
 					if (professional == null) {
 
-						int licenseNumber = staffList.getProfessionals().size() + 1;
-						professional = new HealthcareProfessional(password, firstName, lastName, licenseNumber, false,
+						professional = new HealthcareProfessional(password, firstName, lastName, title, false,
 								specialty);
 						staffList.addProfessional(professional);
-						csvDetails.put(professional, new CsvDetails(firstName, lastName, title, specialty));
 					}
 
-					professional.getAvailability().addTimeSlot(new TimeSlot(date, start, end));
+					staffList.addTimeSlot(professional, new TimeSlot(date, start, end));
 					imported++;
 				} catch (RuntimeException e) {
 					System.out.println("Line " + lineNumber + " skipped: " + e.getMessage());
@@ -146,16 +161,12 @@ public class Console {
 		int exported = 0;
 		try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(Path.of(fileName), StandardCharsets.UTF_8))) {
 			writer.println(CSV_HEADER);
-			AvailabilityRange allDates = new AvailabilityRange(LocalDate.MIN, LocalDate.MAX);
 			for (HealthcareProfessional professional : staffList.getProfessionals()) {
-				CsvDetails details = csvDetails.get(professional);
-				String firstName = details == null ? professional.getFullName() : details.firstName();
-				String lastName = details == null ? "" : details.lastName();
-				String title = details == null ? "" : details.title();
-				String specialty = details == null ? "" : details.specialty().getName();
-				for (TimeSlot slot : professional.getAvailability().findAvailableSlots(allDates)) {
-					writer.println(String.join(",", firstName, lastName, title, specialty,
-							slot.getDate().toString(), slot.getStartTime().toString(), slot.getEndTime().toString()));
+				// every slot, booked ones included
+				for (TimeSlot slot : professional.getAvailability().getTimeSlots()) {
+					writer.println(String.join(",", professional.getFirstName(), professional.getLastName(),
+							professional.getTitle(), professional.getSpecialty().getName(), slot.getDate().toString(),
+							slot.getStartTime().toString(), slot.getEndTime().toString()));
 					exported++;
 				}
 			}
@@ -175,7 +186,7 @@ public class Console {
 	// UC-20 Search Availability
 	public List<HealthcareProfessional> searchProfessionals(Specialty specialty, AvailabilityRange range) {
 
-		return staffList.findAvailableProfessionals(specialty, range);
+		return staffList.findAvailableProfessional(specialty, range);
 	}
 
 	public List<TimeSlot> getAvailableSlots(HealthcareProfessional hcp, AvailabilityRange range) {
@@ -213,17 +224,153 @@ public class Console {
 		return null;
 	}
 
+	// UC-21 Create Availability: returns the number of time slots created
+	public int createAvailability(HealthcareProfessional hcp, LocalDate startDate, LocalDate endDate,
+			LocalTime startTime, LocalTime endTime, RepetitionPattern pattern, int duration) {
+		return hcp.getAvailability().createAvailability(startDate, endDate, startTime, endTime, pattern, duration);
+	}
+
 	public Appointment requestAppointment(Patient patient, HealthcareProfessional hcp,
 			MedicalService medicalService, TimeSlot timeSlot) {
+		Referral referral = null;
 		if (medicalService.requiresReferral()) {
-			Referral referral = referralList.findReferral(patient, hcp, medicalService);
+			referral = referralList.findReferral(patient, hcp, medicalService);
 			if (referral == null) {
 				throw new IllegalStateException("Referral needed but missing.");
 			}
 		}
-		if (!timeSlot.isAvailable()) {
-			throw new IllegalStateException("Time slot is no longer available.");
+		Appointment appointment = appointmentList.createAppointment(patient, hcp, medicalService, timeSlot);
+		appointment.setReferral(referral);
+		if (currentUser instanceof AdministrativeStaff) {
+			appointment.setBookedBy((AdministrativeStaff) currentUser);
 		}
-		return appointmentList.createAppointment(patient, hcp, medicalService, timeSlot);
+		return appointment;
 	}
+
+	// Cancel an appointment; returns the waitlist entries eligible for the freed
+	// slot, best first
+	public List<WaitlistEntry> cancelAppointment(int appointmentId) {
+		TimeSlot freed = appointmentList.cancelAppointment(appointmentId);
+		return waitList.findEligible(freed);
+	}
+
+	public Appointment closeAppointment(int appointmentId, String notes) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		if (appointment.getStatus() != AppointmentStatus.Booked) {
+			throw new IllegalStateException("only a booked appointment can be closed");
+		}
+		appointment.setAdditionalNotes(notes);
+		return appointment;
+	}
+
+	// Waitlist
+	public WaitlistEntry addToWaitlist(int patientId, LocalDate preferredStartDate, LocalDate preferredEndDate,
+			ReferralType referralType, String description, int serviceId, Integer professionalId,
+			Specialty specialty) {
+		Patient patient = patientList.findPatientById(patientId);
+		if (patient == null) {
+			throw new IllegalArgumentException("patient not found");
+		}
+		MedicalService service = serviceList.findService(serviceId);
+		if (service == null) {
+			throw new IllegalArgumentException("service not found");
+		}
+		HealthcareProfessional hcp = null;
+		if (professionalId != null) {
+			hcp = staffList.findProfessionalById(professionalId);
+			if (hcp == null) {
+				throw new IllegalArgumentException("professional not found");
+			}
+		}
+		return waitList.createEntry(patient, service, preferredStartDate, preferredEndDate, referralType,
+				description, hcp, specialty);
+	}
+
+	public List<WaitlistEntry> identifyEligibleWaitlistedPatients(TimeSlot slot) {
+		return waitList.findEligible(slot);
+	}
+
+	public AppointmentOffer createAppointmentOffer(int entryId, TimeSlot slot) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		return entry.createOffer(slot);
+	}
+
+	public void removeFromWaitlist(int entryId) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		waitList.removeEntry(entry);
+	}
+
+	public void changeWaitlistPriority(int entryId, Priority priority) {
+		WaitlistEntry entry = waitList.findEntry(entryId);
+		if (entry == null) {
+			throw new IllegalArgumentException("waitlist entry not found");
+		}
+		if (entry.getStatus() != WaitlistStatus.Waiting) {
+			throw new IllegalStateException("only a waiting entry can change priority");
+		}
+		entry.setPriority(priority);
+	}
+
+	// Accepted books the offered slot for the entry's patient and fulfils the entry
+	public void recordOfferResponse(int offerId, OfferStatus response) {
+		AppointmentOffer offer = waitList.findOffer(offerId);
+		if (offer == null) {
+			throw new IllegalArgumentException("offer not found");
+		}
+		if (offer.getStatus() != OfferStatus.Pending) {
+			throw new IllegalStateException("offer already answered");
+		}
+		if (response != OfferStatus.Accepted && response != OfferStatus.Declined) {
+			throw new IllegalArgumentException("response must be Accepted or Declined");
+		}
+		if (response == OfferStatus.Accepted) {
+			WaitlistEntry entry = offer.getEntry();
+			Appointment appointment = requestAppointment(entry.getPatient(), offer.getSlot().getProfessional(),
+					entry.getService(), offer.getSlot());
+			offer.setAppointment(appointment);
+			offer.setStatus(OfferStatus.Accepted);
+			entry.setStatus(WaitlistStatus.Fulfilled);
+		} else {
+			offer.setStatus(OfferStatus.Declined);
+		}
+	}
+
+	// Resources
+	// Required resources of the appointment's service that are free for its slot
+	// and not yet allocated
+	public List<Resource> getAvailableResources(int appointmentId) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		List<Resource> available = new ArrayList<>();
+		for (Resource r : appointment.getService().getRequiredResources()) {
+			if (!appointment.getResources().contains(r) && r.isAvailableFor(appointment.getSlot())) {
+				available.add(r);
+			}
+		}
+		return available;
+	}
+
+	public void allocateResource(int appointmentId, int resourceId) {
+		Appointment appointment = appointmentList.findAppointment(appointmentId);
+		if (appointment == null) {
+			throw new IllegalArgumentException("appointment not found");
+		}
+		Resource resource = resourceList.findResource(resourceId);
+		if (resource == null) {
+			throw new IllegalArgumentException("resource not found");
+		}
+		appointment.allocateResource(resource);
+	}
+
 }
