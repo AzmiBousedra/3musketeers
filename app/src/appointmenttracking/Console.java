@@ -327,11 +327,13 @@ public class Console {
 				throw new IllegalArgumentException("professional not found");
 			}
 		}
-		// the entry stores the specialty's id, so use the saved one with that name
+		// the entry stores the specialty's id, so use the saved one (or save it, like the CSV import)
 		if (specialty != null) {
-			specialty = specialtyList.findSpecialty(specialty.getName());
-			if (specialty == null) {
-				throw new IllegalArgumentException("specialty not found");
+			Specialty saved = specialtyList.findSpecialty(specialty.getName());
+			if (saved == null) {
+				specialtyList.addSpecialty(specialty);
+			} else {
+				specialty = saved;
 			}
 		}
 		return waitList.createEntry(patient, service, preferredStartDate, preferredEndDate, referralType,
