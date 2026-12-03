@@ -26,8 +26,18 @@ public class AppointmentOffer {
         return offerId;
     }
 
+    // used by WaitlistEntryMapper when loading a stored offer
+    public void setOfferId(int offerId) {
+        this.offerId = offerId;
+        nextId = Math.max(nextId, offerId + 1);
+    }
+
     public LocalDate getOfferDate() {
         return offerDate;
+    }
+
+    public void setOfferDate(LocalDate offerDate) {
+        this.offerDate = offerDate;
     }
 
     public OfferStatus getStatus() {

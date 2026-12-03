@@ -94,6 +94,20 @@ public class WaitlistEntry {
         return offer;
     }
 
+    // used by WaitlistEntryMapper when loading a stored entry and its offers
+    public void setEntryId(int entryId) {
+        this.entryId = entryId;
+        nextId = Math.max(nextId, entryId + 1);
+    }
+
+    public void setDateAdded(LocalDate dateAdded) {
+        this.dateAdded = dateAdded;
+    }
+
+    public void addOffer(AppointmentOffer offer) {
+        offers.add(offer);
+    }
+
     public int getEntryId() {
         return entryId;
     }

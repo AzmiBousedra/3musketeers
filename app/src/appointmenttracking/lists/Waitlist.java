@@ -12,18 +12,26 @@ import appointmenttracking.Patient;
 import appointmenttracking.Specialty;
 import appointmenttracking.TimeSlot;
 import appointmenttracking.WaitlistEntry;
+import appointmenttracking.persistence.WaitlistEntryMapper;
 import appointmenttracking.types.Priority;
 import appointmenttracking.types.ReferralType;
 import appointmenttracking.types.WaitlistStatus;
 
 public class Waitlist {
-    private List<WaitlistEntry> entries = new ArrayList<>();
+    private List<WaitlistEntry> entries;
+    private WaitlistEntryMapper waitlistEntryMapper;
+
+    public Waitlist(WaitlistEntryMapper waitlistEntryMapper) {
+        this.waitlistEntryMapper = waitlistEntryMapper;
+        this.entries = waitlistEntryMapper.findAll();
+    }
 
     public WaitlistEntry createEntry(Patient patient, MedicalService service, LocalDate preferredStartDate,
             LocalDate preferredEndDate, ReferralType referralType, String description,
             HealthcareProfessional hcp, Specialty specialty) {
         WaitlistEntry entry = new WaitlistEntry(patient, service, hcp, specialty, preferredStartDate,
                 preferredEndDate, referralType, description);
+        waitlistEntryMapper.insert(entry);
         entries.add(entry);
         return entry;
     }
@@ -66,6 +74,12 @@ public class Waitlist {
             throw new IllegalStateException("only a waiting entry can be removed");
         }
         entry.setStatus(WaitlistStatus.Removed);
+        waitlistEntryMapper.update(entry);
+    }
+
+    // saves a changed priority, status or a new offer (offers are saved with their entry)
+    public void updateEntry(WaitlistEntry entry) {
+        waitlistEntryMapper.update(entry);
     }
 
     public List<WaitlistEntry> getEntries() {

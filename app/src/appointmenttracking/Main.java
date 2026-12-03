@@ -13,6 +13,9 @@ import java.time.DayOfWeek;
 import java.util.EnumSet;
 import java.util.Set;
 
+import appointmenttracking.types.OfferStatus;
+import appointmenttracking.types.ReferralType;
+
 public class Main {
 
 	static final String DATA_DIR = Files.isDirectory(Path.of("data")) ? "data/" : "app/data/";
@@ -29,6 +32,13 @@ public class Main {
 			System.out.println("3. Make availability");
 			System.out.println("4. Import availabilities from CSV");
 			System.out.println("5. Export availabilities to CSV");
+			System.out.println("6. Cancel an appointment");
+			System.out.println("7. Close an appointment");
+			System.out.println("8. Add a patient to the waiting list");
+			System.out.println("9. Record an offer response");
+			System.out.println("10. Remove a patient from the waiting list");
+			System.out.println("11. Allocate resources to an appointment");
+			System.out.println("12. Export appointments to iCalendar");
 			System.out.println("0. Exit");
 			System.out.print("Choice: ");
 			if (!in.hasNextLine()) {
@@ -265,6 +275,154 @@ public class Main {
 						}
 						int count = console.exportAvailabilities(target.toString());
 						System.out.println(count + " time slot(s) exported to " + target + ".");
+						break;
+					}
+					case "6": { // Cancel Appointment, then UC-25 / UC-26 for the freed slot
+						System.out.print("Appointment ID: ");
+						int appointmentId = Integer.parseInt(in.nextLine().trim());
+						List<WaitlistEntry> eligible = console.cancelAppointment(appointmentId);
+						System.out.println("Appointment canceled.");
+						if (eligible.isEmpty()) {
+							System.out.println("No waitlisted patient matches the freed slot.");
+							break;
+						}
+						System.out.println("Eligible waitlisted patients (best first):");
+						for (WaitlistEntry e : eligible) {
+							System.out.println("  Entry " + e.getEntryId() + ": " + e.getPatient().getFirstName() + " "
+									+ e.getPatient().getLastName() + " (" + e.getPriority() + ")");
+						}
+						System.out.print("Entry ID to offer the slot to (blank to skip): ");
+						String entryId = in.nextLine().trim();
+						if (!entryId.isEmpty()) {
+							TimeSlot freed = console.getAppointmentList().findAppointment(appointmentId).getSlot();
+							AppointmentOffer offer = console.createAppointmentOffer(Integer.parseInt(entryId), freed);
+							System.out.println("Offer " + offer.getOfferId()
+									+ " created. Call the patient, then record the answer with option 9.");
+						}
+						break;
+					}
+					case "7": { // Close Appointment
+						System.out.print("Appointment ID: ");
+						int appointmentId = Integer.parseInt(in.nextLine().trim());
+						System.out.print("Notes: ");
+						Appointment closed = console.closeAppointment(appointmentId, in.nextLine().trim());
+						System.out.println("Appointment closed: " + closed);
+						break;
+					}
+					case "8": { // UC-24 Add Patient to Waiting List
+						System.out.print("Patient ID: ");
+						int patientId = Integer.parseInt(in.nextLine().trim());
+						for (MedicalService s : console.getServiceList().getServices()) {
+							System.out.println("  " + s.getServiceId() + ". " + s.getName() + " (" + s.getDuration() + " min)");
+						}
+						System.out.print("Service ID: ");
+						int serviceId = Integer.parseInt(in.nextLine().trim());
+						System.out.print("Preferred professional ID (blank if none): ");
+						String professionalId = blankToNull(in.nextLine());
+						System.out.print("Preferred specialty (blank if none): ");
+						String specialty = blankToNull(in.nextLine());
+						System.out.print("Preferred start date YYYY-MM-DD (blank if none): ");
+						String start = blankToNull(in.nextLine());
+						System.out.print("Preferred end date YYYY-MM-DD (blank if none): ");
+						String end = blankToNull(in.nextLine());
+						System.out.print("Specialist referral? (y/n): ");
+						ReferralType referralType = in.nextLine().trim().equalsIgnoreCase("y")
+								? ReferralType.SpecialistReferral
+								: ReferralType.None;
+						System.out.print("Description: ");
+						String description = in.nextLine().trim();
+
+						WaitlistEntry entry = console.addToWaitlist(patientId,
+								start == null ? null : LocalDate.parse(start), end == null ? null : LocalDate.parse(end),
+								referralType, description, serviceId,
+								professionalId == null ? null : Integer.valueOf(professionalId),
+								specialty == null ? null : new Specialty(specialty));
+						System.out.println("Added to the waiting list (entry ID " + entry.getEntryId() + ").");
+						break;
+					}
+					case "9": { // UC-26 Offer Appointment: record the patient's answer
+						System.out.print("Offer ID: ");
+						int offerId = Integer.parseInt(in.nextLine().trim());
+						System.out.print("Did the patient accept? (y/n): ");
+						boolean accepted = in.nextLine().trim().equalsIgnoreCase("y");
+						console.recordOfferResponse(offerId, accepted ? OfferStatus.Accepted : OfferStatus.Declined);
+						System.out.println(accepted ? "Offer accepted, appointment booked." : "Offer recorded as declined.");
+						break;
+					}
+					case "10": {
+						System.out.print("Entry ID: ");
+						console.removeFromWaitlist(Integer.parseInt(in.nextLine().trim()));
+						System.out.println("Removed from the waiting list.");
+						break;
+					}
+					case "11": { // UC-29 Allocate Resources, one required resource at a time
+						System.out.print("Appointment ID: ");
+						int appointmentId = Integer.parseInt(in.nextLine().trim());
+						while (true) {
+							List<Resource> available = console.getAvailableResources(appointmentId);
+							if (available.isEmpty()) {
+								System.out.println("No more free required resources for this appointment.");
+								break;
+							}
+							for (Resource r : available) {
+								System.out.println("  " + r.getResourceId() + ". " + r.getName());
+							}
+							System.out.print("Resource ID to allocate (blank to stop): ");
+							String pick = in.nextLine().trim();
+							if (pick.isEmpty()) {
+								break;
+							}
+							console.allocateResource(appointmentId, Integer.parseInt(pick));
+							System.out.println("Resource allocated.");
+						}
+						break;
+					}
+					case "12": { // Export Appointments to iCalendar
+						System.out.print("Export for 1. a professional, 2. a patient, 3. a referral type: ");
+						String kind = in.nextLine().trim();
+						System.out.print("From date YYYY-MM-DD (blank for today): ");
+						String from = blankToNull(in.nextLine());
+						LocalDate startDate = from == null ? null : LocalDate.parse(from);
+						System.out.print("File name (e.g. calendar.ics): ");
+						String name = in.nextLine().trim();
+						if (name.isEmpty()) {
+							System.out.println("No file name given.");
+							break;
+						}
+						name = Path.of(name).getFileName().toString();
+						if (!name.toLowerCase().endsWith(".ics")) {
+							name += ".ics";
+						}
+						String target = Path.of(DATA_DIR, name).toString();
+
+						int count;
+						if (kind.equals("1")) {
+							System.out.print("Professional ID: ");
+							HealthcareProfessional hcp = console.getStaffList()
+									.findProfessionalById(Integer.parseInt(in.nextLine().trim()));
+							if (hcp == null) {
+								System.out.println("Professional not found.");
+								break;
+							}
+							count = console.exportAppointments(hcp, startDate, target);
+						} else if (kind.equals("2")) {
+							System.out.print("Patient ID: ");
+							Patient patient = console.selectPatient(in.nextLine());
+							if (patient == null) {
+								System.out.println("Patient not found.");
+								break;
+							}
+							count = console.exportAppointments(patient, startDate, target);
+						} else if (kind.equals("3")) {
+							System.out.print("Specialist referral? (y/n): ");
+							count = console.exportAppointments(in.nextLine().trim().equalsIgnoreCase("y")
+									? ReferralType.SpecialistReferral
+									: ReferralType.None, startDate, target);
+						} else {
+							System.out.println("Invalid choice.");
+							break;
+						}
+						System.out.println(count + " appointment(s) exported to " + target + ".");
 						break;
 					}
 					case "0":
