@@ -43,7 +43,7 @@ public class Availability {
 	}
 
 	public List<TimeSlot> getTimeSlots() {
-		return timeSlots;
+		return Collections.unmodifiableList(timeSlots);
 	}
 
 	public List<TimeSlot> findAvailableSlots(AvailabilityRange range) {
