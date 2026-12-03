@@ -107,6 +107,10 @@ public class Console {
 		return serviceList;
 	}
 
+	public AppointmentList getAppointmentList() {
+		return appointmentList;
+	}
+
 	public ResourceList getResourceList() {
 		return resourceList;
 	}
