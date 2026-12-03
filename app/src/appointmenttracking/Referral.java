@@ -1,13 +1,13 @@
 package appointmenttracking;
 
-import appointmenttracking.types.ReferralPriority;
+import appointmenttracking.types.Priority;
 import appointmenttracking.types.ReferralStatus;
 import appointmenttracking.types.ReferralType;
 
 public class Referral {
     private int referralId;
     private String clinicalReason;
-    private ReferralPriority priority;
+    private Priority priority;
     private ReferralStatus status;
     private ReferralType type;
     private Patient patient;
@@ -15,7 +15,7 @@ public class Referral {
     private HealthcareProfessional requestedProfessional; // 0..1
     private Specialty requestedSpecialty; // 0..1
 
-    public Referral(int referralId, String clinicalReason, ReferralPriority priority, ReferralStatus status,
+    public Referral(int referralId, String clinicalReason, Priority priority, ReferralStatus status,
             ReferralType type, Patient patient, HealthcareProfessional referringProfessional,
             HealthcareProfessional requestedProfessional, Specialty requestedSpecialty) {
         this.referralId = referralId;
@@ -37,7 +37,7 @@ public class Referral {
         return clinicalReason;
     }
 
-    public ReferralPriority getPriority() {
+    public Priority getPriority() {
         return priority;
     }
 

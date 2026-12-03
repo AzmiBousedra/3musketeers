@@ -6,7 +6,7 @@ import java.sql.SQLException;
 import appointmenttracking.HealthcareProfessional;
 import appointmenttracking.Referral;
 import appointmenttracking.Specialty;
-import appointmenttracking.types.ReferralPriority;
+import appointmenttracking.types.Priority;
 import appointmenttracking.types.ReferralStatus;
 import appointmenttracking.types.ReferralType;
 
@@ -31,7 +31,7 @@ public class ReferralMapper extends AbstractMapper<Referral> {
 		int requestedSpecialtyId = row.getInt("requested_specialty_id");
 		Specialty requestedSpecialty = row.wasNull() ? null : specialtyMapper.find(requestedSpecialtyId);
 		return new Referral(row.getInt("referral_id"), row.getString("clinical_reason"),
-				ReferralPriority.valueOf(row.getString("priority")), ReferralStatus.valueOf(row.getString("status")),
+				Priority.valueOf(row.getString("priority")), ReferralStatus.valueOf(row.getString("status")),
 				ReferralType.valueOf(row.getString("type")), patientMapper.find(row.getInt("patient_id")),
 				hcpMapper.find(row.getInt("referring_professional_id")), requestedProfessional, requestedSpecialty);
 	}
